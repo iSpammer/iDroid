@@ -11,6 +11,7 @@ import android.os.Bundle;
 import android.provider.Settings;
 import android.service.notification.NotificationListenerService;
 import android.service.notification.StatusBarNotification;
+import android.telecom.TelecomManager;
 import android.util.Log;
 
 import org.json.JSONException;
@@ -79,14 +80,20 @@ public final class NotificationBridge extends NotificationListenerService {
         Notification n = sbn.getNotification();
         int skipped = Notification.FLAG_ONGOING_EVENT | Notification.FLAG_FOREGROUND_SERVICE
                 | Notification.FLAG_GROUP_SUMMARY;
-        if ((n.flags & skipped) != 0 || !passes(sbn)) return;
+        if (!passes(sbn)) return;
+        // A ringing call is ongoing too; answered, it is no longer news to iOS.
+        boolean call = Notification.CATEGORY_CALL.equals(n.category), rings = call && n.fullScreenIntent != null;
+        if ((n.flags & skipped) != 0 && !rings) {
+            if (call) onNotificationRemoved(sbn);
+            return;
+        }
         Bundle extras = n.extras;
         if (extras.getInt(Notification.EXTRA_PROGRESS_MAX) > 0) return;
         String title = text(extras, Notification.EXTRA_TITLE, TITLE);
         String body = text(extras, Notification.EXTRA_TEXT, TEXT);
         if (title.isEmpty() && body.isEmpty()) return;
         try {
-            send(sbn, new JSONObject().put("app", label(sbn.getPackageName())).put("title", title).put("body", body)
+            send(sbn, new JSONObject().put("app", label(source(sbn))).put("title", title).put("body", body)
                     .put("quiet", (n.flags & Notification.FLAG_ONLY_ALERT_ONCE) != 0));
         } catch (JSONException e) {
             Log.w(TAG, "notification not passed on", e);
@@ -104,7 +111,16 @@ public final class NotificationBridge extends NotificationListenerService {
     }
 
     private boolean passes(StatusBarNotification sbn) {
-        return !sbn.getPackageName().equals(getPackageName()) && chosen(this).contains(sbn.getPackageName());
+        return !sbn.getPackageName().equals(getPackageName()) && chosen(this).contains(source(sbn));
+    }
+
+    /** The app the user knows it by: a call's may come from a part of the phone app that has no icon (Samsung's). */
+    private String source(StatusBarNotification sbn) {
+        String app = sbn.getPackageName();
+        if (!Notification.CATEGORY_CALL.equals(sbn.getNotification().category)
+                || getPackageManager().getLaunchIntentForPackage(app) != null) return app;
+        String phone = getSystemService(TelecomManager.class).getDefaultDialerPackage();
+        return phone != null ? phone : app;
     }
 
     private String label(String app) {
