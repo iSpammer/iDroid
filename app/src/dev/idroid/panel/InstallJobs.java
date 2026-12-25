@@ -305,7 +305,7 @@ final class InstallJobs {
         int keep = 0;
         for (Job j : list()) {
             File part = new File(inbox, j.id + ".part");
-            if ("queued".equals(j.stage) || "unpacking".equals(j.stage) ||
+            if ("queued".equals(j.stage) || "downloading".equals(j.stage) || "unpacking".equals(j.stage) ||
                     ("waiting".equals(j.stage) && isPartDirectory(part))) {
                 if (published(j.id)) save(j, "waiting", "");
                 else {

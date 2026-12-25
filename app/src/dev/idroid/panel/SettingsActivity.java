@@ -46,7 +46,7 @@ import java.util.List;
  * own (AndroidManifest.xml), so that opening it leaves iOS's where it is.
  */
 public final class SettingsActivity extends Activity {
-    private enum Page { MAIN, DEVICE, DISPLAY, CONTROLS, APPS, HARDWARE, LANGUAGE, SUPPORT, ABOUT, LICENSES, TEXT, MAC_DESKTOP }
+    private enum Page { MAIN, DEVICE, DISPLAY, CONTROLS, APPS, STORE, HARDWARE, LANGUAGE, SUPPORT, ABOUT, LICENSES, TEXT, MAC_DESKTOP }
 
     private Ui ui;
     private int WHITE, GREY, GREEN, RED;  // the palette (Ui), under the names the code reads
@@ -527,6 +527,10 @@ public final class SettingsActivity extends Activity {
             case DISPLAY: display(); break;
             case CONTROLS: controls(); break;
             case APPS: apps(); break;
+            case STORE:
+                title.setText(R.string.store_title);
+                AppStorePage.show(this, ui, body, this::render);
+                break;
             case HARDWARE: hardware(); break;
             case LANGUAGE: language(); break;
             case SUPPORT: support(); break;
@@ -574,6 +578,7 @@ public final class SettingsActivity extends Activity {
         switch (p) {
             case CONTROLS: return current.ios() || current == Device.MAC;
             case APPS: return current.supportsIpa() || current == Device.MAC;
+            case STORE: return current.ios();
             case HARDWARE: return current.ios() || Build.VERSION.SDK_INT >= 37;
             case MAC_DESKTOP: return current == Device.MAC;
             default: return true;
@@ -796,7 +801,8 @@ public final class SettingsActivity extends Activity {
             case DEVICE: res = R.string.settings_device; break;
             case DISPLAY: res = R.string.settings_cat_display; break;
             case CONTROLS: res = R.string.settings_cat_controls; break;
-            case APPS: res = R.string.settings_cat_apps; break;
+            case APPS:
+            case STORE: res = R.string.settings_cat_apps; break;
             case HARDWARE: res = R.string.settings_cat_hardware; break;
             case LANGUAGE: res = R.string.settings_language; break;
             case SUPPORT: res = R.string.settings_cat_support; break;
@@ -873,6 +879,7 @@ public final class SettingsActivity extends Activity {
         else if (titleRes == R.string.share_install)
             summaryRes = Device.current(this) == Device.PAD
                     ? R.string.share_detail_pad : R.string.share_detail;
+        else if (titleRes == R.string.store_title) summaryRes = R.string.store_detail;
         else if (titleRes == R.string.ipa_history) summaryRes = R.string.ipa_history_detail;
         else if (titleRes == R.string.nav_title) summaryRes = R.string.nav_detail;
         else if (titleRes == R.string.nav_button) summaryRes = R.string.nav_button_detail;
@@ -1246,6 +1253,9 @@ public final class SettingsActivity extends Activity {
                     "mac downloads files finder 文件 下载 访达 传输", Page.APPS,
                     R.drawable.ic_ui_home_apps, green);
         } else if (available(Page.APPS)) {
+            if (ios) indexSetting(R.string.store_title,
+                    "app store catalog altstore sidestore source 应用 商店 源", Page.APPS,
+                    R.drawable.ic_ui_home_apps, green);
             indexSetting(R.string.ipa_pick,
                     "ipa tipa install package 安装 应用 包", Page.APPS,
                     R.drawable.ic_ui_home_apps, green);
@@ -1885,6 +1895,8 @@ public final class SettingsActivity extends Activity {
                     v -> MacApps.downloads(this));
             return;
         }
+        if (current.ios())
+            row(g, getString(R.string.store_title), getString(R.string.store_detail), v -> go(Page.STORE));
         row(g, getString(R.string.ipa_pick), getString(R.string.ipa_pick_detail, current.system),
                 v -> InstallActivity.pick(this));
         row(g, getString(R.string.ipa_history), getString(R.string.ipa_history_detail),

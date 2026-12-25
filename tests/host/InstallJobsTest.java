@@ -275,6 +275,9 @@ public final class InstallJobsTest {
             write(new File(part, "Payload/tmp"), "partial");
             write(new File(pending, "Payload/Reader.app/Info.plist"), "app");
             a.bytes = 32768;
+            store.save(a, "downloading", "");
+            store.recover();
+            if (!"interrupted".equals(store.list().get(0).stage)) throw new AssertionError("a cut download still runs");
             store.save(a, "unpacking", "");
             store.save(b, "waiting", "");
             File legacy = new File(store.inbox, "20250101-123456-888.part");
