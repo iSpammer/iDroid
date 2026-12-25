@@ -143,7 +143,8 @@ final class InstallHistory {
             label(item, device.words(activity.getString(stage(j.stage))).toString(), 15, color);
             String time = j.id.substring(4,6) + "/" + j.id.substring(6,8) + "  " + j.id.substring(9,11)
                     + ":" + j.id.substring(11,13) + ":" + j.id.substring(13,15);
-            if (j.bytes > 0) time += "   ·   " + activity.getString(R.string.ipa_unpacked, Setup.bytes(j.bytes));
+            if (j.bytes > 0) time += "   ·   " + activity.getString("downloading".equals(j.stage)
+                    ? R.string.store_downloaded : R.string.ipa_unpacked, Setup.bytes(j.bytes));
             label(item, time, 12, ui.textSecondary);
             if (!j.detail.isEmpty() && !"installed".equals(j.stage)) label(item, detail(j.detail), 13, ui.warn);
         }
@@ -184,6 +185,7 @@ final class InstallHistory {
     private static int stage(String stage) {
         switch (stage) {
             case "queued": return R.string.ipa_queued_job;
+            case "downloading": return R.string.store_downloading;
             case "unpacking": return R.string.ipa_unpacking;
             case "waiting": return R.string.ipa_waiting;
             case "checking": return R.string.ipa_checking;

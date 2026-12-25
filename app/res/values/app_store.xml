@@ -1,0 +1,21 @@
+<!-- SPDX-License-Identifier: GPL-3.0-or-later -->
+<resources>
+    <string name="store_title">App catalog</string>
+    <string name="store_detail">Browse and install apps from developers\' own sources. No Apple Account needed.</string>
+    <string name="store_note">These apps come from their developers, not from Apple or iDroid. Some may not run in iDroid.</string>
+    <string name="store_loading">Loading</string>
+    <string name="store_failed">Could not load: %1$s. Tap to try again.</string>
+    <string name="store_empty">No apps to download</string>
+    <string name="store_install">Install</string>
+    <string name="store_sources">App sources</string>
+    <string name="store_add">Add a source</string>
+    <string name="store_add_detail">The https address of an AltStore or SideStore source</string>
+    <string name="store_add_warning">iDroid does not check the apps in a source. Add only sources you trust.</string>
+    <string name="store_bad_address">Enter an address that starts with https://</string>
+    <string name="store_remove">Remove this source?</string>
+    <string name="store_remove_detail">Tap to remove. Installed apps stay.</string>
+    <string name="store_remove_confirm">Remove</string>
+    <string name="store_downloading">Downloading</string>
+    <string name="store_downloaded">%1$s downloaded</string>
+    <string name="store_download_failed">Download failed: %1$s</string>
+</resources>
