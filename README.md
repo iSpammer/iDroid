@@ -81,6 +81,10 @@ This list is about iOS; the other systems share the kernel, the graphics and the
   For downloads inside iOS, install **iDroid Assistant** in Android settings
   within iDroid, then share a file from Files to iDroid and confirm in iOS.
   This does not provide TrollStore privileges.
+- **Add Android photos and videos to iOS Photos.** Share them from any Android app to
+  *Add to iOS Photos*. iDroid Assistant opens in iOS and adds them to the library, where
+  the Photos app and every app's photo picker find them. A motion photo becomes a Live
+  Photo, and a video iOS cannot play (WebM, MKV) is converted first.
 - **Browse an Android folder in Files (experimental).** Choose *Shared Android folder*
   in iDroid settings and grant read access to one folder. In the iOS assistant, tap
   *Connect or refresh Android folder*, then enable *iDroid* in *Files → Browse → … → Edit*.
