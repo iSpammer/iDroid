@@ -329,12 +329,12 @@ final class Installer {
         }
     }
 
-    /** Has the daemon open Assistant, which adds what waits in iDroidPhotos; false if iOS is not running. */
-    static boolean openPhotos(File home) {
-        return signal(new File(new InstallJobs(home).inbox, ".wake"), (byte)'M');
+    /** Has the daemon open Assistant, which adds what waits in iDroidPhotos; if iOS is not running, it does at its start. */
+    static void openPhotos(File home) {
+        signal(new File(new InstallJobs(home).inbox, ".wake"), (byte)'M');
     }
 
-    private static void installHelper(Context context, Device device) {
+    static void installHelper(Context context, Device device) {
         Context c = context.getApplicationContext();
         run(device.home(c), () -> {
             File inbox = new InstallJobs(device.home(c)).inbox;

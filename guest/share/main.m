@@ -28,6 +28,7 @@ static NSString *const jobs = @"/private/var/idroid/install-jobs";
 #ifndef SHARE_EXTENSION
 // Photos and videos from Android's share sheet, a directory a share (SendActivity.stage).
 static NSString *const photosDir = @"/private/var/mobile/Media/iDroidPhotos";
+extern NSString *writeLivePhoto(NSURL *photo, NSURL *clip, NSURL *photoOut, NSURL *clipOut);
 #endif
 static NSString *const results = @"/private/var/mobile/Media/iDroidInbox/.results";
 
@@ -267,8 +268,10 @@ static NSString *text(NSString *zh, NSString *en) {
   NSURL *inbox = [NSURL fileURLWithPath:photosDir isDirectory:YES];
   for (NSURL *share in [fm contentsOfDirectoryAtURL:inbox includingPropertiesForKeys:nil
                                             options:NSDirectoryEnumerationSkipsHiddenFiles error:nil])
-    [files addObjectsFromArray:[fm contentsOfDirectoryAtURL:share includingPropertiesForKeys:nil
-                                                    options:0 error:nil] ?: @[]];
+    for (NSURL *file in [fm contentsOfDirectoryAtURL:share includingPropertiesForKeys:nil options:0 error:nil])
+      if (![file.pathExtension isEqual:@"live"] ||  // the clip of the photo it is named after
+          ![fm fileExistsAtPath:file.URLByDeletingPathExtension.path])
+        [files addObject:file];
   if (!files.count) return;
   addingPhotos = connectFolder.hidden = closeButton.hidden = YES;
   title.text = text(@"正在添加到照片", @"Adding to Photos");
@@ -297,21 +300,44 @@ static NSString *text(NSString *zh, NSString *en) {
   NSFileManager *fm = NSFileManager.defaultManager;
   NSDate *taken = nil;
   [shared getResourceValue:&taken forKey:NSURLContentModificationDateKey error:nil];
-  UTType *type = [UTType typeWithFilenameExtension:shared.pathExtension];
-  NSURL *file = [[fm.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString]
-      URLByAppendingPathExtension:shared.pathExtension];
-  if (![fm moveItemAtURL:shared toURL:file error:error]) return NO;
-  BOOL added = [PHPhotoLibrary.sharedPhotoLibrary performChangesAndWait:^{
+  if (taken.timeIntervalSince1970 <= 0) taken = nil;
+  NSURL *dir = [fm.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
+  if (![fm createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:error]) return NO;
+  NSURL *file = [dir URLByAppendingPathComponent:shared.lastPathComponent];
+  NSURL *clip = [dir URLByAppendingPathComponent:@"clip.mp4"];
+  // The clip of a motion photo, which MotionPhoto.split put next to it.
+  BOOL moves = [fm moveItemAtURL:[shared URLByAppendingPathExtension:@"live"] toURL:clip error:nil];
+  BOOL added = [fm moveItemAtURL:shared toURL:file error:error];
+  if (added) {
+    BOOL movie = [[UTType typeWithFilenameExtension:shared.pathExtension] conformsToType:UTTypeMovie];
+    NSURL *still = [dir URLByAppendingPathComponent:@"still"], *live = [dir URLByAppendingPathComponent:@"live.mov"];
+    NSString *type = moves ? writeLivePhoto(file, clip, still, live) : nil;
+    added = type && [self add:still as:PHAssetResourceTypePhoto type:type name:shared.lastPathComponent clip:live taken:taken error:nil];
+    if (!added) {
+      added = [self add:file as:movie ? PHAssetResourceTypeVideo : PHAssetResourceTypePhoto type:nil
+                   name:shared.lastPathComponent clip:nil taken:taken error:error];
+      // Not as one: the clip is still worth having.
+      if (added && moves)
+        [self add:clip as:PHAssetResourceTypeVideo type:nil
+             name:[shared.lastPathComponent.stringByDeletingPathExtension stringByAppendingPathExtension:@"mp4"]
+             clip:nil taken:taken error:nil];
+    }
+  }
+  [fm removeItemAtURL:dir error:nil];
+  return added;
+}
+
+- (BOOL)add:(NSURL *)file as:(PHAssetResourceType)kind type:(NSString *)type name:(NSString *)name
+       clip:(NSURL *)clip taken:(NSDate *)taken error:(NSError **)error {
+  return [PHPhotoLibrary.sharedPhotoLibrary performChangesAndWait:^{
     PHAssetCreationRequest *creation = [PHAssetCreationRequest creationRequestForAsset];
     PHAssetResourceCreationOptions *options = [PHAssetResourceCreationOptions new];
-    options.originalFilename = shared.lastPathComponent;
-    options.shouldMoveFile = YES;
-    if (taken.timeIntervalSince1970 > 0) creation.creationDate = taken;
-    [creation addResourceWithType:[type conformsToType:UTTypeMovie] ? PHAssetResourceTypeVideo : PHAssetResourceTypePhoto
-                          fileURL:file options:options];
+    options.originalFilename = name;
+    if (type) options.uniformTypeIdentifier = type;
+    if (taken) creation.creationDate = taken;
+    [creation addResourceWithType:kind fileURL:file options:options];
+    if (clip) [creation addResourceWithType:PHAssetResourceTypePairedVideo fileURL:clip options:nil];
   } error:error];
-  if (!added) [fm removeItemAtURL:file error:nil];
-  return added;
 }
 
 - (void)addedPhotos:(NSUInteger)count refused:(NSArray<NSString *> *)refused allowed:(BOOL)allowed {

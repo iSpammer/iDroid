@@ -211,6 +211,8 @@ static void watchOrientationLock(void) {
   });
 }
 
+static void openPhotos(void);
+
 // kHomeReady once SpringBoard says it has finished starting (written whole: the app sees it
 // appear by its name).
 static void watchHome(void) {
@@ -232,6 +234,7 @@ static void watchHome(void) {
         gSpringBoardReady = YES;
         publishOrientationLock(YES);  // a new SpringBoard: what it has now
       });
+      openPhotos();  // shared before iOS was up
     }
   });
 }
@@ -481,6 +484,20 @@ static void restoreClipboard(LSApplicationWorkspace *ws) {
   }
 }
 
+// Opens iDroid Assistant for the photos and videos Android's share left in iDroidPhotos, once a
+// share (.open), as soon as there is a Home Screen and an Assistant that adds them.
+static void openPhotos(void) {
+  if (access(kHomeReady, F_OK) != 0) return;
+  LSApplicationProxy *proxy = [NSClassFromString(@"LSApplicationProxy") applicationProxyForIdentifier:@"dev.idroid.install"];
+  NSString *path = proxy.bundleURL.path;
+  if (!path.length || !installDictionary([path stringByAppendingPathComponent:@"Info.plist"])[@"NSPhotoLibraryAddUsageDescription"])
+    return;
+  if (unlink("/private/var/mobile/Media/iDroidPhotos/.open") != 0) return;
+  if (![[NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace] openApplicationWithBundleID:@"dev.idroid.install"])
+    alert(@"iDroid", @"Open iDroid Assistant to add the photos.");
+  notify_post("dev.idroid.photos");  // it may be on the screen already
+}
+
 // These bundled clients are installed by rebuilding LaunchServices. Remove the bundle
 // the same way, keeping it available for rollback until the registration is gone.
 static BOOL removeHelper(NSString *ident, NSString *appName) {
@@ -645,6 +662,7 @@ static NSString* installEntry(NSString* entry, NSString** name, NSString** insta
   pthread_mutex_unlock(&g_install_lock);
   if (!failure) {
     *installedID = bundleID;
+    if ([bundleID isEqual:@"dev.idroid.install"]) openPhotos();  // shared before Assistant could take them
     if ([bundleID isEqual:@"dev.idroid.install"] && clipboardContainer(ws, bundleID) &&
         [ws applicationIsInstalled:@"dev.idroid.clip"] &&
         !removeHelper(@"dev.idroid.clip", @"Clip.app"))
@@ -1751,10 +1769,7 @@ int main(int argc, char **argv) {
           } else if (buf[i] == 'c') {
             restoreClipboard([NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]);
           } else if (buf[i] == 'M') {  // photos and videos wait in iDroidPhotos
-            if (![[NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]
-                    openApplicationWithBundleID:@"dev.idroid.install"])
-              alert(@"iDroid", @"Open iDroid Assistant to add the photos.");
-            notify_post("dev.idroid.photos");
+            openPhotos();
           }
         }
       }

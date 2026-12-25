@@ -29,9 +29,10 @@
         <item quantity="other">%1$d of %2$d files in On My iPhone › From Android</item>
     </plurals>
     <string name="photos_target">Add to iOS Photos</string>
-    <string name="photos_need_helper">Install or update iDroid Assistant first: Settings › Apps and files.</string>
+    <string name="photos_need_helper">iDroid Assistant in iOS adds photos and videos to the library. Install its current version now? What you shared is added after that.</string>
     <string name="photos_failed">Could not read what was shared, or storage is full. Nothing was added.</string>
-    <string name="photos_later">Open iDroid Assistant in iOS to add them to Photos.</string>
+    <string name="photos_no_ios">Switch to iPhone or iPad in Settings first.</string>
+    <string name="photos_converting">Converting a video to a format iOS plays. This can take as long as the video.</string>
     <string name="send_to_android_channel">Files from iOS</string>
     <string name="send_to_android_received">Received from iOS (Download/iOS)</string>
 </resources>
