@@ -1754,6 +1754,7 @@ int main(int argc, char **argv) {
             if (![[NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]
                     openApplicationWithBundleID:@"dev.idroid.install"])
               alert(@"iDroid", @"Open iDroid Assistant to add the photos.");
+            notify_post("dev.idroid.photos");
           }
         }
       }

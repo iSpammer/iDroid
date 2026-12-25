@@ -101,6 +101,10 @@ public final class SendActivity extends Activity {
     /** One directory a share, renamed when whole. Returns what to say, 0 once Assistant was asked to open. */
     private int stage(ArrayList<Uri> files, Device device) {
         File inbox = new File(IosFiles.mobile(this, device), "Media/iDroidPhotos");
+        // What a share that was killed left behind.
+        File[] left = inbox.listFiles((dir, name) -> name.startsWith("."));
+        if (left != null) for (File f : left)
+            if (System.currentTimeMillis() - f.lastModified() > 86_400_000L) InstallJobs.deletePart(f);
         String id = UUID.randomUUID().toString();
         File part = new File(inbox, "." + id);
         if (!part.mkdirs()) return R.string.photos_failed;

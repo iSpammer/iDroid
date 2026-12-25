@@ -6,6 +6,7 @@
 #ifndef SHARE_EXTENSION
 #import <FileProvider/FileProvider.h>
 #import <Photos/Photos.h>
+#include <notify.h>
 #import "FolderRegistration.h"
 #endif
 
@@ -101,6 +102,12 @@ static NSString *text(NSString *zh, NSString *en) {
     [stack addArrangedSubview:clipboard];
     startClipboard(clipboard);
   }
+  // Shared while this is already on the screen: it does not become active again.
+  __weak ShareController *weakSelf = self;
+  int token;
+  notify_register_dispatch("dev.idroid.photos", &token, dispatch_get_main_queue(), ^(int t) {
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) [weakSelf addPhotos];
+  });
 #endif
   stack.spacing = 14;
   stack.translatesAutoresizingMaskIntoConstraints = NO;
