@@ -29,6 +29,7 @@ import java.util.TreeMap;
 import java.util.UUID;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.function.BiConsumer;
 
 /**
  * Android's notifications in iOS's Notification Center: iOS has no push here, so a messenger's
@@ -73,6 +74,35 @@ public final class NotificationBridge extends NotificationListenerService {
                 apps.put(i.activityInfo.applicationInfo.loadLabel(pm) + "\n" + name, name);
         }
         return apps;
+    }
+
+    /** Sends iOS a notification of iDroid's own and says how that went: a string's id, and iOS's reason or "". */
+    static void test(Context c, BiConsumer<Integer, String> done) {
+        Context app = c.getApplicationContext();
+        new Thread(() -> {
+            Device device = Device.current(app);
+            File answer = new File(dir(app, device), ".answer");
+            answer.delete();
+            int result = R.string.notify_test_off;
+            String reason = "";
+            try {
+                if (pass(app, device, UUID.randomUUID().toString(), new JSONObject().put("test", true).put("app", "iDroid")
+                        .put("title", app.getString(R.string.notify_title)).put("body", app.getString(R.string.notify_test_body)))) {
+                    result = R.string.notify_test_silent;
+                    // iOS may first ask the user whether iDroid Assistant may notify.
+                    for (int i = 0; i < 120 && !answer.exists(); i++) Thread.sleep(500);
+                    if (answer.exists()) {
+                        reason = new String(Files.readAllBytes(answer.toPath()), StandardCharsets.UTF_8);
+                        result = reason.isEmpty() ? R.string.notify_test_done : R.string.notify_test_failed;
+                    }
+                }
+            } catch (IOException | JSONException e) {
+                Log.w(TAG, "notification test", e);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            done.accept(result, reason);
+        }, "notification-test").start();
     }
 
     @Override
@@ -144,21 +174,27 @@ public final class NotificationBridge extends NotificationListenerService {
         String id = UUID.nameUUIDFromBytes(sbn.getKey().getBytes(StandardCharsets.UTF_8)).toString();
         Context c = getApplicationContext();
         worker.execute(() -> {
-            Device device = Device.current(c);
-            if (!device.ios() || !device.installed(c)) return;
-            File dir = new File(device.home(c), "root/private/var/idroid/android-notifications");
-            File file = new File(dir, id);
             try {
-                Files.createDirectories(dir.toPath());
-                File part = new File(dir, "." + id);
-                Files.write(part.toPath(), message.toString().getBytes(StandardCharsets.UTF_8));
-                Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE);
+                pass(c, Device.current(c), id, message);
             } catch (IOException e) {
                 Log.w(TAG, "notification not passed on", e);
-                return;
             }
-            // iOS is not running: it is not to show an old message at its next start.
-            if (!Installer.notificationsReady(c, device)) file.delete();
         });
+    }
+
+    private static File dir(Context c, Device device) {
+        return new File(device.home(c), "root/private/var/idroid/android-notifications");
+    }
+
+    /** False when iOS is not running: it is not to show an old message at its next start. */
+    private static boolean pass(Context c, Device device, String id, JSONObject message) throws IOException {
+        if (!device.ios() || !device.installed(c)) return false;
+        File dir = dir(c, device), file = new File(dir, id), part = new File(dir, "." + id);
+        Files.createDirectories(dir.toPath());
+        Files.write(part.toPath(), message.toString().getBytes(StandardCharsets.UTF_8));
+        Files.move(part.toPath(), file.toPath(), StandardCopyOption.ATOMIC_MOVE);
+        if (Installer.notificationsReady(c, device)) return true;
+        file.delete();
+        return false;
     }
 }

@@ -5,6 +5,14 @@
     <string name="notify_note">iDroid passes on the title and text of notifications from the apps you turn on, only while iOS is running. Turn on your messages and phone apps to see texts and incoming calls; reply and answer in Android. They stay on this phone. iOS shows them as iDroid Assistant\'s, so install the assistant and allow its notifications when iOS asks.</string>
     <string name="notify_access">Notification access</string>
     <string name="notify_access_on">Allowed</string>
-    <string name="notify_access_off">Not allowed. Tap to open Android\'s settings.</string>
+    <string name="notify_access_off">Not allowed. Tap to open Android\'s settings. If iDroid is greyed out there, open its App info in Android, tap ⋮, then Allow restricted settings.</string>
+    <string name="notify_test">Send a test notification</string>
+    <string name="notify_test_detail">Checks the way into iOS, without an Android app</string>
+    <string name="notify_test_body">Android notifications reach iOS.</string>
+    <string name="notify_test_sent">Sent. Go to iOS: it may ask to allow iDroid Assistant\'s notifications.</string>
+    <string name="notify_test_off">iOS is not running. Start it, wait for the Home Screen, then try again.</string>
+    <string name="notify_test_silent">iOS did not answer. If it asked to allow iDroid Assistant\'s notifications, allow them and try again. After an update of iDroid, restart iOS first.</string>
+    <string name="notify_test_done">iOS accepted it. Look in Notification Center. If it is not there, check iDroid Assistant under Notifications in iOS\'s Settings.</string>
+    <string name="notify_test_failed">iOS refused it: %1$s</string>
     <string name="notify_apps">Android apps</string>
 </resources>
