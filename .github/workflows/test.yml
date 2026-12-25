@@ -452,9 +452,7 @@ jobs:
           grep -m1 -E '^CPU part' /proc/cpuinfo
           file build/android/ikernel build/host/locktest build/host/pathtest build/host/credtest build/host/waittest build/host/torchtest build/host/iokittest build/host/threadinfotest || true
       - name: Host tests
-        run: |
-          scripts/test-host.sh 2>&1 | tee locktest.log
-          grep -q '^done$' locktest.log
+        run: scripts/test-host.sh
       - name: Probe ikernel on an empty root
         run: |
           chmod 755 build/android/ikernel
