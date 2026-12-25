@@ -1744,6 +1744,10 @@ int main(int argc, char **argv) {
             openClipboard([NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]);
           } else if (buf[i] == 'c') {
             restoreClipboard([NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]);
+          } else if (buf[i] == 'M') {  // photos and videos wait in iDroidPhotos
+            if (![[NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace]
+                    openApplicationWithBundleID:@"dev.idroid.install"])
+              alert(@"iDroid", @"Open iDroid Assistant to add the photos.");
           }
         }
       }
