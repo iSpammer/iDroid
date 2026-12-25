@@ -220,7 +220,7 @@
         <!-- Photos and videos shared to iOS's Photos library (SendActivity.PHOTOS). -->
         <activity-alias
             android:name=".AddToPhotos"
-            android:targetActivity=".SendActivity"
+            android:targetActivity="dev.idroid.panel.SendActivity"
             android:exported="true"
             android:label="@string/photos_target">
             <intent-filter>
