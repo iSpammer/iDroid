@@ -249,6 +249,23 @@ final class Installer {
         return null;
     }
 
+    /** Whether the Assistant installed in iOS is one that adds photos (its Info.plist asks for them). */
+    static boolean helperAddsPhotos(File home) {
+        try {
+            File info = helperInfo(home);
+            return info != null && new String(java.nio.file.Files.readAllBytes(info.toPath()),
+                    java.nio.charset.StandardCharsets.UTF_8).contains("NSPhotoLibraryAddUsageDescription");
+        } catch (IOException e) {
+            Log.w(TAG, "Cannot inspect assistant", e);
+            return false;
+        }
+    }
+
+    /** Has the daemon open Assistant, which adds what waits in iDroidPhotos; false if iOS is not running. */
+    static boolean openPhotos(File home) {
+        return signal(new File(new InstallJobs(home).inbox, ".wake"), (byte)'M');
+    }
+
     private static void installHelper(Context context, Device device) {
         Context c = context.getApplicationContext();
         run(device.home(c), () -> {
