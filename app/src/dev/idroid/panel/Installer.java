@@ -159,6 +159,74 @@ final class Installer {
         InstallHistory.show(activity);
     }
 
+    /** An app of a catalog (AppStorePage): downloaded here, then installed as a chosen file is. */
+    static void download(Context context, Device device, AppCatalog.App app) {
+        Context c = context.getApplicationContext();
+        File home = device.home(c);
+        run(home, () -> {
+            InstallJobs store = new InstallJobs(home);
+            InstallJobs.Job job = new InstallJobs.Job(InstallJobs.newId(), app.name);
+            File ipa = new File(home, "catalog-download.ipa");  // the worker does one at a time
+            try {
+                store.recover();
+                String failure = null;
+                try {
+                    fetch(c, app, ipa, store, job);
+                } catch (IpaSpace.Full e) {
+                    failure = c.getString(R.string.ipa_storage_full);
+                } catch (IOException | RuntimeException e) {
+                    Log.e(TAG, "Cannot download " + app.url, e);
+                    failure = diskFull(e) ? c.getString(R.string.ipa_storage_full)
+                            : c.getString(R.string.store_download_failed, e.getMessage() != null ? e.getMessage() : e.toString());
+                }
+                if (failure != null) {
+                    ipa.delete();  // first: the storage may be full
+                    store.save(job, "failed", failure);
+                } else {
+                    job.bytes = 0;
+                    install(c, store, job, Uri.fromFile(ipa));
+                }
+            } catch (IOException | RuntimeException e) {
+                Log.e(TAG, "Cannot save IPA result", e);
+                toast(c, c.getString(R.string.ipa_status_error));
+            } finally {
+                ipa.delete();
+            }
+        });
+    }
+
+    private static void fetch(Context c, AppCatalog.App app, File to, InstallJobs store, InstallJobs.Job job)
+            throws IOException {
+        java.security.MessageDigest digest;
+        try {
+            digest = java.security.MessageDigest.getInstance("SHA-256");
+        } catch (java.security.NoSuchAlgorithmException e) {
+            throw new IOException(e);
+        }
+        IpaSpace space = new IpaSpace(to.getParentFile()::getUsableSpace);
+        space.check(0);
+        store.save(job, "downloading", "");
+        long shown = 0;
+        try (InputStream in = SileoDownload.https("iDroid/" + UpdateCheck.currentVersion(c)).open(app.url);
+                OutputStream out = new FileOutputStream(to)) {
+            byte[] buf = new byte[1 << 16];
+            for (int n; (n = in.read(buf)) != -1; ) {
+                space.beforeWrite(n);
+                out.write(buf, 0, n);
+                digest.update(buf, 0, n);
+                job.bytes += n;
+                if (job.bytes - shown >= 1 << 22) {
+                    shown = job.bytes;
+                    store.save(job, "downloading", "");
+                }
+            }
+        }
+        if (app.sha256.isEmpty()) return;  // most sources give none
+        StringBuilder hex = new StringBuilder(64);
+        for (byte b : digest.digest()) hex.append(String.format(java.util.Locale.ROOT, "%02x", b & 0xff));
+        if (!app.sha256.contentEquals(hex)) throw new IOException("SHA-256 differs from the source's");
+    }
+
     private static void install(Context c, InstallJobs store, InstallJobs.Job job, Uri uri) throws IOException {
         File inbox = store.inbox, part = new File(inbox, job.id + ".part");
         File staging = null;
