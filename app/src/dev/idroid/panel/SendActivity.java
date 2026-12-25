@@ -16,6 +16,7 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.ParcelFileDescriptor;
 import android.provider.DocumentsContract;
 import android.provider.MediaStore;
 import android.util.Log;
@@ -114,17 +115,51 @@ public final class SendActivity extends Activity {
         }
     }
 
-    /** Android takes the place a photo was taken out of what it hands over, unless this is allowed. */
+    /** Asks for the place the photos were taken where Android has blanked it in what it hands over. */
     private void photos(ArrayList<Uri> files) {
         SharedPreferences asked = getSharedPreferences("photos", MODE_PRIVATE);
-        boolean library = false;
-        for (Uri u : files) library |= MediaStore.AUTHORITY.equals(u.getAuthority());
-        if (library && Build.VERSION.SDK_INT >= 29 && !asked.getBoolean("place", false)
-                && checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) != PackageManager.PERMISSION_GRANTED) {
-            asked.edit().putBoolean("place", true).apply();  // once: photos go without it too
-            waiting = files;
-            requestPermissions(new String[] {Manifest.permission.ACCESS_MEDIA_LOCATION}, 1);
-        } else assistant(files);
+        if (Build.VERSION.SDK_INT < 29 || asked.getBoolean("place", false)
+                || checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) == PackageManager.PERMISSION_GRANTED) {
+            assistant(files);
+            return;
+        }
+        Handler main = new Handler(Looper.getMainLooper());
+        new Thread(() -> {
+            boolean blanked = false;
+            for (int i = 0; i < files.size() && !blanked; i++) blanked = placeBlanked(files.get(i));
+            boolean ask = blanked;
+            main.post(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                if (!ask) {
+                    assistant(files);
+                    return;
+                }
+                Dialogs.builder(this).setTitle(R.string.photos_target).setMessage(R.string.photos_place)
+                        .setPositiveButton(R.string.photos_place_keep, (d, i) -> {
+                            asked.edit().putBoolean("place", true).apply();
+                            waiting = files;
+                            requestPermissions(new String[] {Manifest.permission.ACCESS_MEDIA_LOCATION}, 1);
+                        })
+                        .setNegativeButton(R.string.photos_place_without, (d, i) -> {
+                            asked.edit().putBoolean("place", true).apply();
+                            assistant(files);
+                        })
+                        .setOnCancelListener(d -> finish())
+                        .show();
+            });
+        }, "photos-place").start();
+    }
+
+    /** The media library hands the coordinates over as zeros to who may not see them. */
+    private boolean placeBlanked(Uri u) {
+        if (!MediaStore.AUTHORITY.equals(u.getAuthority()) || !type(this, u).startsWith("image/")) return false;
+        try (ParcelFileDescriptor file = getContentResolver().openFileDescriptor(u, "r")) {
+            String latitude = file == null ? null
+                    : new ExifInterface(file.getFileDescriptor()).getAttribute(ExifInterface.TAG_GPS_LATITUDE);
+            return latitude != null && latitude.matches("0/\\d+(,0/\\d+)*");
+        } catch (IOException | RuntimeException e) {
+            return false;
+        }
     }
 
     @Override

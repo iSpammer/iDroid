@@ -32,6 +32,9 @@
     <string name="photos_need_helper">iDroid Assistant in iOS adds photos and videos to the library. Install its current version now? What you shared is added after that.</string>
     <string name="photos_failed">Could not read what was shared, or storage is full. Nothing was added.</string>
     <string name="photos_no_ios">Switch to iPhone or iPad in Settings first.</string>
+    <string name="photos_place">Android removed the place where these photos were taken. To keep it, allow access to photos next. iDroid reads only what you share.</string>
+    <string name="photos_place_keep">Keep location</string>
+    <string name="photos_place_without">Without location</string>
     <string name="photos_converting">Converting a video to a format iOS plays. This can take as long as the video.</string>
     <string name="send_to_android_channel">Files from iOS</string>
     <string name="send_to_android_received">Received from iOS (Download/iOS)</string>

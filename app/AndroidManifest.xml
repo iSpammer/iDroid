@@ -209,6 +209,7 @@
             android:theme="@android:style/Theme.Translucent.NoTitleBar"
             android:taskAffinity=""
             android:excludeFromRecents="true"
+            android:documentLaunchMode="always"
             android:configChanges="orientation|screenSize|smallestScreenSize|screenLayout|keyboard|keyboardHidden|navigation|uiMode|density|fontScale|locale|layoutDirection">
             <intent-filter>
                 <action android:name="android.intent.action.SEND" />
@@ -220,7 +221,7 @@
         <!-- Photos and videos shared to iOS's Photos library (SendActivity.PHOTOS). -->
         <activity-alias
             android:name=".AddToPhotos"
-            android:targetActivity="dev.idroid.panel.SendActivity"
+            android:targetActivity=".SendActivity"
             android:exported="true"
             android:label="@string/photos_target">
             <intent-filter>
