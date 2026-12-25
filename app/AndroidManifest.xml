@@ -46,6 +46,11 @@
 
     <queries>
         <package android:name="moe.shizuku.privileged.api" />
+        <!-- The apps NotificationBridge offers to pass notifications of. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -143,6 +148,17 @@
             android:foregroundServiceType="specialUse">
             <property android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="Keep the companion watch running while the user returns to iPhone." />
+        </service>
+        <!-- Notifications of the Android apps the user picks, for iOS. Off until the user
+             gives it Android's notification access. -->
+        <service
+            android:name=".NotificationBridge"
+            android:exported="true"
+            android:label="@string/notify_title"
+            android:permission="android.permission.BIND_NOTIFICATION_LISTENER_SERVICE">
+            <intent-filter>
+                <action android:name="android.service.notification.NotificationListenerService" />
+            </intent-filter>
         </service>
         <service
             android:name=".DownloadService"

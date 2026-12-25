@@ -450,6 +450,10 @@ benchmarking, and [docs/gpu/README.md](gpu/README.md) for driver workaround deep
   catalog lists the apps of AltStore-format sources: a few built in, and any the user adds.
   `Installer.download` fetches an app's IPA over https, checks its SHA-256 where the source
   gives one, and installs it as a shared `.ipa` is.
+- **Notifications to iOS (`NotificationBridge.java`, `guest/installer/notification_bridge.h`).**
+  An Android notification listener passes on the title and text of notifications from the apps
+  the user picks, while iOS runs: a JSON file each in `/private/var/idroid/android-notifications`,
+  and `P` on the quick actions FIFO. `idroid-installd` posts them as iDroid Assistant's.
 
 ### Bluetooth discovery, pairing and GATT
 

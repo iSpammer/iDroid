@@ -807,6 +807,11 @@ final class Installer {
                 && signal(new File(device.home(c), "quick-actions.fifo"), (byte)'D');
     }
 
+    /** Tells iOS that NotificationBridge left notifications for it; false when it is not running. */
+    static boolean notificationsReady(Context c, Device device) {
+        return signal(new File(device.home(c), "quick-actions.fifo"), (byte)'P');
+    }
+
     static boolean setOrientationLocked(Context c, Device device, boolean locked) {
         return device.ios() && Device.current(c) == device && device.installed(c)
                 && signal(new File(device.home(c), "quick-actions.fifo"), (byte)(locked ? 'R' : 'r'));

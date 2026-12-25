@@ -11,6 +11,9 @@
   <key>com.apple.accessibility.physicalinteraction.client</key><true/>
   <!-- Let BluetoothManager turn off the guest when Android cannot share the radio. -->
   <key>com.apple.bluetooth.system</key><true/>
+  <!-- Post Android's notifications as iDroid Assistant's (notification_bridge.h). -->
+  <key>com.apple.private.usernotifications.bundle-identifiers</key>
+  <array><string>dev.idroid.install</string></array>
   <key>platform-application</key><true/>
   <key>com.apple.private.security.no-sandbox</key><true/>
   <key>com.apple.private.security.container-manager</key><true/>
