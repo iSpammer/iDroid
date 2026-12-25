@@ -21,6 +21,9 @@
     <string name="files_root_files_summary">iOS Files app storage</string>
     <string name="files_root_mobile">iOS user folder</string>
     <string name="files_root_mobile_summary">All of iOS\'s user data: change with care</string>
+    <string name="folder_photos">Android photos in iOS</string>
+    <string name="folder_photos_detail">Browse all photos and videos by album in iOS\'s Files app, read-only. Only what you open is copied. Connect once in iDroid Assistant.</string>
+    <string name="folder_photos_denied">iDroid needs access to photos and videos to show them in iOS.</string>
     <string name="send_target">Send to iOS</string>
     <string name="send_no_files_app">Open the Files app in iOS once first, then send again.</string>
     <string name="send_folder">From Android</string>

@@ -561,6 +561,10 @@ public final class SettingsActivity extends Activity {
             if (CellularLink.granted(this)) CellularLink.toggle(this, true);
             else permissionDenied(permissions, R.string.cellular_status, R.string.cellular_status_denied);
             render();
+        } else if (request == AndroidFolder.PHOTOS_REQUEST) {
+            if (!AndroidFolder.photosAnswered(this))
+                permissionDenied(permissions, R.string.folder_photos, R.string.folder_photos_denied);
+            render();
         }
     }
 
@@ -880,6 +884,7 @@ public final class SettingsActivity extends Activity {
         else if (titleRes == R.string.settings_mac_capture_keys)
             summaryRes = R.string.settings_mac_capture_keys_on;
         else if (titleRes == R.string.folder_title) summaryRes = R.string.folder_detail;
+        else if (titleRes == R.string.folder_photos) summaryRes = R.string.folder_photos_detail;
         else if (titleRes == R.string.share_install)
             summaryRes = Device.current(this) == Device.PAD
                     ? R.string.share_detail_pad : R.string.share_detail;
@@ -1281,6 +1286,9 @@ public final class SettingsActivity extends Activity {
                 }
                 indexSetting(R.string.folder_title,
                         "android folder files shared directory 文件 目录 共享", Page.APPS,
+                        R.drawable.ic_ui_home_apps, green);
+                indexSetting(R.string.folder_photos,
+                        "photos videos gallery album files 照片 视频 相册", Page.APPS,
                         R.drawable.ic_ui_home_apps, green);
             }
         }
@@ -1917,6 +1925,11 @@ public final class SettingsActivity extends Activity {
             row(g, getString(R.string.folder_title), getString(R.string.folder_detail),
                     v -> AndroidFolder.choose(this, current));
             row(g, getString(R.string.notify_title), getString(R.string.notify_detail), v -> go(Page.NOTIFICATIONS));
+            ui.switchRow(g, getString(R.string.folder_photos), getString(R.string.folder_photos_detail),
+                    AndroidFolder.photos(this, current), (button, checked) -> {
+                        AndroidFolder.sharePhotos(this, current, checked);
+                        button.post(this::render);  // off again until Android's question is answered
+                    });
         }
     }
 

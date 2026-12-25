@@ -89,6 +89,7 @@ This list is about iOS; the other systems share the kernel, the graphics and the
   in iDroid settings and grant read access to one folder. In the iOS assistant, tap
   *Connect or refresh Android folder*, then enable *iDroid* in *Files → Browse → … → Edit*.
   Update the assistant in iDroid settings after upgrading the bundled provider.
+  *Android photos in iOS* adds Android's photos and videos there by album.
   Refresh from the assistant after changes. Stopping sharing blocks new reads but
   does not erase copies already downloaded to iOS.
 
