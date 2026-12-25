@@ -1942,6 +1942,14 @@ public final class SettingsActivity extends Activity {
                 v -> openSettingsAction(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
         row(g, getString(R.string.share_install), getString(current == Device.PAD ? R.string.share_detail_pad : R.string.share_detail),
                 v -> Installer.manageHelper(this, current));
+        row(g, getString(R.string.notify_test), getString(R.string.notify_test_detail), v -> {
+            android.widget.Toast.makeText(this, R.string.notify_test_sent, android.widget.Toast.LENGTH_SHORT).show();
+            NotificationBridge.test(this, (result, reason) -> runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                Dialogs.builder(this).setTitle(R.string.notify_test).setMessage(getString(result, reason))
+                        .setPositiveButton(android.R.string.ok, null).show();
+            }));
+        });
         LinearLayout apps = group(getString(R.string.notify_apps));
         new Thread(() -> {
             java.util.Map<String, String> all = NotificationBridge.apps(this);
