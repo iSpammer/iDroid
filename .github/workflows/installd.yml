@@ -1,0 +1,21 @@
+# Builds only the changed iOS program, on the common Mac runner, for a private test app.
+name: installd
+on: push
+permissions:
+  contents: read
+jobs:
+  installd:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v7
+      - run: |
+          mkdir -p out
+          xcrun -sdk iphoneos clang -arch arm64e -miphoneos-version-min=27.0 -O1 -g -Wall -fobjc-arc \
+            -framework Foundation guest/installer/idroid-installd.m -o out/idroid-installd
+          rm -rf out/idroid-installd.dSYM
+          codesign -f -s - --entitlements guest/installer/entitlements.plist out/idroid-installd
+          codesign -d --entitlements - out/idroid-installd
+          otool -L out/idroid-installd; xcrun vtool -show-build out/idroid-installd
+      - uses: actions/upload-artifact@v7
+        with: { name: installd, path: out/, if-no-files-found: error }
