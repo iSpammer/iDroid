@@ -62,6 +62,7 @@ extern int proc_listpids(uint32_t type, uint32_t typeinfo, void* buffer, int buf
 #import "install_registration.h"
 #import "jb_sync.h"
 #import "network_check.h"
+#import "notification_bridge.h"
 #include "pkg_spawn.h"
 
 @interface LSApplicationWorkspace : NSObject
@@ -836,6 +837,11 @@ static void turnOffGuestBluetooth(void) {
 static void runAction(char command) {
   if (command == 'B') { turnOffGuestBluetooth(); return; }
   if (command == 'D') { checkNetwork(); return; }
+  if (command == 'P') {
+    LSApplicationWorkspace *apps = [NSClassFromString(@"LSApplicationWorkspace") defaultWorkspace];
+    postAndroidNotifications([apps applicationIsInstalled:kNotificationApp]);
+    return;
+  }
   if (command == 'R' || command == 'r') {
     const char *what = command == 'R' ? "lock" : "unlock";
     dispatch_async(orientationLockQueue(), ^{

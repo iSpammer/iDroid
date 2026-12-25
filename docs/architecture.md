@@ -446,6 +446,10 @@ benchmarking, and [docs/gpu/README.md](gpu/README.md) for driver workaround deep
   the root; the guest daemon `dev.idroid.installd` (`guest/installer/idroid-installd.m`)
   creates its containers, moves it in, and triggers an app database rebuild so it appears on
   the last Home Screen page. Only unencrypted apps run (App Store downloads are encrypted).
+- **Notifications to iOS (`NotificationBridge.java`, `guest/installer/notification_bridge.h`).**
+  An Android notification listener passes on the title and text of notifications from the apps
+  the user picks, while iOS runs: a JSON file each in `/private/var/idroid/android-notifications`,
+  and `P` on the quick actions FIFO. `idroid-installd` posts them as iDroid Assistant's.
 
 ### Bluetooth discovery, pairing and GATT
 

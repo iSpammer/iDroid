@@ -46,7 +46,7 @@ import java.util.List;
  * own (AndroidManifest.xml), so that opening it leaves iOS's where it is.
  */
 public final class SettingsActivity extends Activity {
-    private enum Page { MAIN, DEVICE, DISPLAY, CONTROLS, APPS, HARDWARE, LANGUAGE, SUPPORT, ABOUT, LICENSES, TEXT, MAC_DESKTOP }
+    private enum Page { MAIN, DEVICE, DISPLAY, CONTROLS, APPS, NOTIFICATIONS, HARDWARE, LANGUAGE, SUPPORT, ABOUT, LICENSES, TEXT, MAC_DESKTOP }
 
     private Ui ui;
     private int WHITE, GREY, GREEN, RED;  // the palette (Ui), under the names the code reads
@@ -90,7 +90,7 @@ public final class SettingsActivity extends Activity {
     private Dialogs.Modal crashes;
     private static final int REQUEST_LAN = 37;
     private static final String LAN = android.Manifest.permission.ACCESS_LOCAL_NETWORK;
-    private TextView lanDetail, locationDetail;
+    private TextView lanDetail, locationDetail, notifyAccess;
     private DisplayManager displayManager;
     private android.content.SharedPreferences panelPrefs;
     private final android.content.SharedPreferences.OnSharedPreferenceChangeListener panelPrefListener =
@@ -193,6 +193,7 @@ public final class SettingsActivity extends Activity {
         }
         if (lanDetail != null) lanDetail.setText(lanSummary());
         if (locationDetail != null) locationDetail.setText(locationSummary());
+        if (notifyAccess != null) notifyAccess.setText(notifyAccessSummary());
         // An async operation started by another instance may have finished while this one
         // was covered (or may finish while this one is active). Adopt state and deliver any
         // one-time result once on this resumed page.
@@ -516,7 +517,7 @@ public final class SettingsActivity extends Activity {
                 : Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setPadding(dp(8), 0, 0, 0);
         if (back != null) back.setVisibility(page == Page.MAIN ? View.GONE : View.VISIBLE);
-        locationDetail = lanDetail = null;
+        locationDetail = lanDetail = notifyAccess = null;
         updateDetail = logsDetail = desktopDetail = macTouchDetail = null;
         homeSearchInput = null;
         rebuildIcons = null;
@@ -527,6 +528,7 @@ public final class SettingsActivity extends Activity {
             case DISPLAY: display(); break;
             case CONTROLS: controls(); break;
             case APPS: apps(); break;
+            case NOTIFICATIONS: notifications(); break;
             case HARDWARE: hardware(); break;
             case LANGUAGE: language(); break;
             case SUPPORT: support(); break;
@@ -574,6 +576,7 @@ public final class SettingsActivity extends Activity {
         switch (p) {
             case CONTROLS: return current.ios() || current == Device.MAC;
             case APPS: return current.supportsIpa() || current == Device.MAC;
+            case NOTIFICATIONS: return current.ios();
             case HARDWARE: return current.ios() || Build.VERSION.SDK_INT >= 37;
             case MAC_DESKTOP: return current == Device.MAC;
             default: return true;
@@ -796,7 +799,8 @@ public final class SettingsActivity extends Activity {
             case DEVICE: res = R.string.settings_device; break;
             case DISPLAY: res = R.string.settings_cat_display; break;
             case CONTROLS: res = R.string.settings_cat_controls; break;
-            case APPS: res = R.string.settings_cat_apps; break;
+            case APPS:
+            case NOTIFICATIONS: res = R.string.settings_cat_apps; break;
             case HARDWARE: res = R.string.settings_cat_hardware; break;
             case LANGUAGE: res = R.string.settings_language; break;
             case SUPPORT: res = R.string.settings_cat_support; break;
@@ -873,6 +877,7 @@ public final class SettingsActivity extends Activity {
         else if (titleRes == R.string.share_install)
             summaryRes = Device.current(this) == Device.PAD
                     ? R.string.share_detail_pad : R.string.share_detail;
+        else if (titleRes == R.string.notify_title) summaryRes = R.string.notify_detail;
         else if (titleRes == R.string.ipa_history) summaryRes = R.string.ipa_history_detail;
         else if (titleRes == R.string.nav_title) summaryRes = R.string.nav_detail;
         else if (titleRes == R.string.nav_button) summaryRes = R.string.nav_button_detail;
@@ -1246,6 +1251,9 @@ public final class SettingsActivity extends Activity {
                     "mac downloads files finder 文件 下载 访达 传输", Page.APPS,
                     R.drawable.ic_ui_home_apps, green);
         } else if (available(Page.APPS)) {
+            if (ios) indexSetting(R.string.notify_title,
+                    "notification bridge push 通知 推送", Page.APPS,
+                    R.drawable.ic_ui_home_apps, green);
             indexSetting(R.string.ipa_pick,
                     "ipa tipa install package 安装 应用 包", Page.APPS,
                     R.drawable.ic_ui_home_apps, green);
@@ -1896,7 +1904,33 @@ public final class SettingsActivity extends Activity {
                 row(g, getString(R.string.clip_title), getString(R.string.clip_detail), v -> GuestClipboard.menu(this));
             row(g, getString(R.string.folder_title), getString(R.string.folder_detail),
                     v -> AndroidFolder.choose(this, current));
+            row(g, getString(R.string.notify_title), getString(R.string.notify_detail), v -> go(Page.NOTIFICATIONS));
         }
+    }
+
+    private void notifications() {
+        title.setText(R.string.notify_title);
+        Device current = Device.current(this);
+        paragraph(getString(R.string.notify_note));
+        LinearLayout g = group(null);
+        notifyAccess = row(g, getString(R.string.notify_access), getString(notifyAccessSummary()),
+                v -> openSettingsAction(android.provider.Settings.ACTION_NOTIFICATION_LISTENER_SETTINGS));
+        row(g, getString(R.string.share_install), getString(current == Device.PAD ? R.string.share_detail_pad : R.string.share_detail),
+                v -> Installer.manageHelper(this, current));
+        LinearLayout apps = group(getString(R.string.notify_apps));
+        new Thread(() -> {
+            java.util.Map<String, String> all = NotificationBridge.apps(this);
+            runOnUiThread(() -> {
+                if (isFinishing() || isDestroyed()) return;
+                java.util.Set<String> chosen = NotificationBridge.chosen(this);
+                all.forEach((label, name) -> ui.switchRow(apps, label.substring(0, label.lastIndexOf('\n')), null,
+                        chosen.contains(name), (button, checked) -> NotificationBridge.choose(this, name, checked)));
+            });
+        }, "notification-apps").start();
+    }
+
+    private int notifyAccessSummary() {
+        return NotificationBridge.granted(this) ? R.string.notify_access_on : R.string.notify_access_off;
     }
 
     private void hardware() {
