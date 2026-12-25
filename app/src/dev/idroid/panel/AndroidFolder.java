@@ -7,6 +7,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.SharedPreferences;
 import android.database.Cursor;
+import android.graphics.Bitmap;
+import android.graphics.Point;
 import android.net.LocalServerSocket;
 import android.net.LocalSocket;
 import android.net.LocalSocketAddress;
@@ -22,6 +24,8 @@ import org.json.JSONObject;
 
 import java.io.BufferedInputStream;
 import java.io.BufferedOutputStream;
+import java.io.ByteArrayInputStream;
+import java.io.ByteArrayOutputStream;
 import java.io.DataInputStream;
 import java.io.DataOutputStream;
 import java.io.File;
@@ -221,12 +225,14 @@ final class AndroidFolder {
         }
         JSONObject result = new JSONObject().put("item", item);
         if ("list".equals(op)) result.put("children", children(resolver, tree, id, null));
-        if (!"get".equals(op)) {
+        boolean thumbnail = "thumbnail".equals(op);
+        if (!"get".equals(op) && !thumbnail) {
             frame(out, result.toString().getBytes(StandardCharsets.UTF_8));
             return;
         }
         if (item.getBoolean("folder")) throw new FileNotFoundException();
-        try (InputStream source = resolver.openInputStream(DocumentsContract.buildDocumentUriUsingTree(tree, id))) {
+        Uri document = DocumentsContract.buildDocumentUriUsingTree(tree, id);
+        try (InputStream source = thumbnail ? thumbnail(resolver, document) : resolver.openInputStream(document)) {
             if (source == null) throw new FileNotFoundException();
             frame(out, result.toString().getBytes(StandardCharsets.UTF_8));
             byte[] buffer = new byte[65536];
@@ -237,6 +243,16 @@ final class AndroidFolder {
             }
             out.writeInt(0);
         }
+    }
+
+    /** The document's own thumbnail as a JPEG, null if its provider has none. */
+    private static InputStream thumbnail(ContentResolver resolver, Uri document) throws FileNotFoundException {
+        Bitmap image = DocumentsContract.getDocumentThumbnail(resolver, document, new Point(512, 512), null);
+        if (image == null) return null;
+        ByteArrayOutputStream jpeg = new ByteArrayOutputStream();
+        image.compress(Bitmap.CompressFormat.JPEG, 85, jpeg);
+        image.recycle();
+        return new ByteArrayInputStream(jpeg.toByteArray());
     }
 
     private static JSONArray children(ContentResolver resolver, Uri tree, String parent, String wanted)

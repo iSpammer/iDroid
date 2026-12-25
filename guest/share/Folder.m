@@ -299,6 +299,37 @@ static NSData *snapshotAnchor(NSArray *children, NSArray *path) {
   });
 }
 
+// One at a time: Android serves few requests at once and turns the rest away, listings among them.
+- (NSProgress *)fetchThumbnailsForItemIdentifiers:(NSArray<NSFileProviderItemIdentifier> *)keys
+                                    requestedSize:(CGSize)size
+                    perThumbnailCompletionHandler:(void (^)(NSFileProviderItemIdentifier, NSData * _Nullable,
+                                                            NSError * _Nullable))each
+                                completionHandler:(void (^)(NSError * _Nullable))done {
+  static dispatch_queue_t queue;
+  static dispatch_once_t once;
+  dispatch_once(&once, ^{ queue = dispatch_queue_create("dev.idroid.thumbnails", DISPATCH_QUEUE_SERIAL); });
+  NSProgress *progress = [NSProgress progressWithTotalUnitCount:keys.count];
+  dispatch_async(queue, ^{
+    for (NSString *key in keys) @autoreleasepool {
+      if (progress.cancelled) break;
+      NSError *error = nil;
+      NSData *image = nil;
+      NSURL *tmp = [NSFileManager.defaultManager.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString];
+      NSArray *path = components(key);
+      if (path.count && folderRequest(@"thumbnail", path, tmp, nil, &error)) {
+        image = [NSData dataWithContentsOfURL:tmp];
+        [NSFileManager.defaultManager removeItemAtURL:tmp error:nil];
+      }
+      // Neither an image nor an error: it has no thumbnail, and Files draws the type's icon.
+      each(key, image, [error.domain isEqual:NSFileProviderErrorDomain] &&
+                       error.code == NSFileProviderErrorNoSuchItem ? nil : error);
+      progress.completedUnitCount++;
+    }
+    done(progress.cancelled ? [NSError errorWithDomain:NSCocoaErrorDomain code:NSUserCancelledError userInfo:nil] : nil);
+  });
+  return progress;
+}
+
 - (void)itemChangedAtURL:(NSURL *)url {}
 
 - (void)stopProvidingItemAtURL:(NSURL *)url {}
