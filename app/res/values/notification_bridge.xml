@@ -2,7 +2,7 @@
 <resources>
     <string name="notify_title">Android notifications in iOS</string>
     <string name="notify_detail">Show notifications of chosen Android apps in iOS\'s Notification Center</string>
-    <string name="notify_note">iDroid passes on the title and text of notifications from the apps you turn on, only while iOS is running. They stay on this phone. iOS shows them as iDroid Assistant\'s, so install the assistant and allow its notifications when iOS asks.</string>
+    <string name="notify_note">iDroid passes on the title and text of notifications from the apps you turn on, only while iOS is running. Turn on your messages and phone apps to see texts and incoming calls; reply and answer in Android. They stay on this phone. iOS shows them as iDroid Assistant\'s, so install the assistant and allow its notifications when iOS asks.</string>
     <string name="notify_access">Notification access</string>
     <string name="notify_access_on">Allowed</string>
     <string name="notify_access_off">Not allowed. Tap to open Android\'s settings.</string>
