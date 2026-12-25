@@ -66,6 +66,13 @@ public final class InstallActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         finish();
+        ArrayList<Uri> files = SharedFiles.files(getIntent());
+        // Photos shared together with videos have the type */*, which offers this activity too.
+        if (SendActivity.media(this, files)) {
+            startActivity(new Intent(getIntent()).setClassName(this, SendActivity.PHOTOS)
+                    .setFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION | Intent.FLAG_ACTIVITY_NEW_TASK));
+            return;
+        }
         if (Setup.needed(this)) {
             Toast.makeText(this, R.string.ipa_no_ios, Toast.LENGTH_LONG).show();
             return;
@@ -76,7 +83,7 @@ public final class InstallActivity extends Activity {
             return;
         }
         ClipData clip = null;
-        for (Uri u : SharedFiles.files(getIntent())) {
+        for (Uri u : files) {
             String name = Installer.displayName(this, u);
             // A provider that does not say the name: the contents decide (Installer).
             if (name != null && !InstallJobs.packageName(name)) {

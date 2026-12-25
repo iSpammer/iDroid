@@ -5,6 +5,8 @@
 #include <unistd.h>
 #ifndef SHARE_EXTENSION
 #import <FileProvider/FileProvider.h>
+#import <Photos/Photos.h>
+#include <notify.h>
 #import "FolderRegistration.h"
 #endif
 
@@ -23,6 +25,11 @@ extern NSDictionary *packagePreview(NSString *path, BOOL *ambiguous);
 
 static NSString *const shareDir = @"/private/var/mobile/Media/iDroidShare";
 static NSString *const jobs = @"/private/var/idroid/install-jobs";
+#ifndef SHARE_EXTENSION
+// Photos and videos from Android's share sheet, a directory a share (SendActivity.stage).
+static NSString *const photosDir = @"/private/var/mobile/Media/iDroidPhotos";
+extern NSString *writeLivePhoto(NSURL *photo, NSURL *clip, NSURL *photoOut, NSURL *clipOut);
+#endif
 static NSString *const results = @"/private/var/mobile/Media/iDroidInbox/.results";
 
 static NSString *text(NSString *zh, NSString *en) {
@@ -40,6 +47,7 @@ static NSString *text(NSString *zh, NSString *en) {
   BOOL dismissed;
 #else
   UIButton *connectFolder;
+  BOOL addingPhotos;
 #endif
   NSString *request, *part, *filename, *job, *bundle;
   NSTimer *timer;
@@ -95,6 +103,12 @@ static NSString *text(NSString *zh, NSString *en) {
     [stack addArrangedSubview:clipboard];
     startClipboard(clipboard);
   }
+  // Shared while this is already on the screen: it does not become active again.
+  __weak ShareController *weakSelf = self;
+  int token;
+  notify_register_dispatch("dev.idroid.photos", &token, dispatch_get_main_queue(), ^(int t) {
+    if (UIApplication.sharedApplication.applicationState == UIApplicationStateActive) [weakSelf addPhotos];
+  });
 #endif
   stack.spacing = 14;
   stack.translatesAutoresizingMaskIntoConstraints = NO;
@@ -245,6 +259,107 @@ static NSString *text(NSString *zh, NSString *en) {
       }];
     }
   });
+}
+
+- (void)addPhotos {
+  if (request || addingPhotos) return;
+  NSFileManager *fm = NSFileManager.defaultManager;
+  NSMutableArray<NSURL *> *files = [NSMutableArray array];
+  NSURL *inbox = [NSURL fileURLWithPath:photosDir isDirectory:YES];
+  for (NSURL *share in [fm contentsOfDirectoryAtURL:inbox includingPropertiesForKeys:nil
+                                            options:NSDirectoryEnumerationSkipsHiddenFiles error:nil])
+    for (NSURL *file in [fm contentsOfDirectoryAtURL:share includingPropertiesForKeys:nil options:0 error:nil])
+      if (![file.pathExtension isEqual:@"live"] ||  // the clip of the photo it is named after
+          ![fm fileExistsAtPath:file.URLByDeletingPathExtension.path])
+        [files addObject:file];
+  if (!files.count) return;
+  addingPhotos = connectFolder.hidden = closeButton.hidden = YES;
+  title.text = text(@"正在添加到照片", @"Adding to Photos");
+  detail.text = nil;
+  [self action:nil selector:NULL];
+  [PHPhotoLibrary requestAuthorizationForAccessLevel:PHAccessLevelAddOnly handler:^(PHAuthorizationStatus status) {
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED, 0), ^{
+      BOOL allowed = status == PHAuthorizationStatusAuthorized || status == PHAuthorizationStatusLimited;
+      NSMutableArray *refused = [NSMutableArray array];
+      if (allowed) for (NSURL *file in files) @autoreleasepool {
+        NSError *error = nil;
+        if (![self addPhoto:file error:&error]) {
+          NSLog(@"Cannot add a shared file to Photos: %@ %ld", error.domain, (long)error.code);
+          [refused addObject:file.lastPathComponent];
+        }
+        rmdir(file.URLByDeletingLastPathComponent.fileSystemRepresentation);  // once it is empty
+      }
+      dispatch_async(dispatch_get_main_queue(), ^{ [self addedPhotos:files.count refused:refused allowed:allowed]; });
+    });
+  }];
+}
+
+// The file leaves the inbox first, so that one that ends the app is not tried again at every
+// opening. What Photos refuses is dropped: the original is still in Android.
+- (BOOL)addPhoto:(NSURL *)shared error:(NSError **)error {
+  NSFileManager *fm = NSFileManager.defaultManager;
+  NSDate *taken = nil;
+  [shared getResourceValue:&taken forKey:NSURLContentModificationDateKey error:nil];
+  if (taken.timeIntervalSince1970 <= 0) taken = nil;
+  NSURL *dir = [fm.temporaryDirectory URLByAppendingPathComponent:NSUUID.UUID.UUIDString isDirectory:YES];
+  if (![fm createDirectoryAtURL:dir withIntermediateDirectories:YES attributes:nil error:error]) return NO;
+  NSURL *file = [dir URLByAppendingPathComponent:shared.lastPathComponent];
+  NSURL *clip = [dir URLByAppendingPathComponent:@"clip.mp4"];
+  // The clip of a motion photo, which MotionPhoto.split put next to it.
+  BOOL moves = [fm moveItemAtURL:[shared URLByAppendingPathExtension:@"live"] toURL:clip error:nil];
+  BOOL added = [fm moveItemAtURL:shared toURL:file error:error];
+  if (added) {
+    BOOL movie = [[UTType typeWithFilenameExtension:shared.pathExtension] conformsToType:UTTypeMovie];
+    NSURL *still = [dir URLByAppendingPathComponent:@"still"], *live = [dir URLByAppendingPathComponent:@"live.mov"];
+    NSString *type = moves ? writeLivePhoto(file, clip, still, live) : nil;
+    added = type && [self add:still as:PHAssetResourceTypePhoto type:type name:shared.lastPathComponent clip:live taken:taken error:nil];
+    if (!added) {
+      added = [self add:file as:movie ? PHAssetResourceTypeVideo : PHAssetResourceTypePhoto type:nil
+                   name:shared.lastPathComponent clip:nil taken:taken error:error];
+      // Not as one: the clip is still worth having.
+      if (added && moves)
+        [self add:clip as:PHAssetResourceTypeVideo type:nil
+             name:[shared.lastPathComponent.stringByDeletingPathExtension stringByAppendingPathExtension:@"mp4"]
+             clip:nil taken:taken error:nil];
+    }
+  }
+  [fm removeItemAtURL:dir error:nil];
+  return added;
+}
+
+- (BOOL)add:(NSURL *)file as:(PHAssetResourceType)kind type:(NSString *)type name:(NSString *)name
+       clip:(NSURL *)clip taken:(NSDate *)taken error:(NSError **)error {
+  return [PHPhotoLibrary.sharedPhotoLibrary performChangesAndWait:^{
+    PHAssetCreationRequest *creation = [PHAssetCreationRequest creationRequestForAsset];
+    PHAssetResourceCreationOptions *options = [PHAssetResourceCreationOptions new];
+    options.originalFilename = name;
+    if (type) options.uniformTypeIdentifier = type;
+    if (taken) creation.creationDate = taken;
+    [creation addResourceWithType:kind fileURL:file options:options];
+    if (clip) [creation addResourceWithType:PHAssetResourceTypePairedVideo fileURL:clip options:nil];
+  } error:error];
+}
+
+- (void)addedPhotos:(NSUInteger)count refused:(NSArray<NSString *> *)refused allowed:(BOOL)allowed {
+  addingPhotos = closeButton.hidden = NO;
+  [closeButton setTitle:text(@"完成", @"Done") forState:UIControlStateNormal];
+  if (!allowed) {
+    title.text = text(@"无法访问照片", @"No access to Photos");
+    detail.text = text(@"请允许 iDroid 添加照片，然后返回此处。", @"Allow iDroid to add photos, then come back here.");
+    [self action:text(@"打开设置", @"Open Settings") selector:@selector(openSettings)];
+    return;
+  }
+  title.text = [NSString stringWithFormat:text(@"已添加 %lu 项到照片", @"%lu added to Photos"),
+      (unsigned long)(count - refused.count)];
+  detail.text = !refused.count ? nil : [NSString stringWithFormat:text(@"照片不支持：%@", @"Photos did not take: %@"),
+      [refused componentsJoinedByString:@", "]];
+  bundle = @"com.apple.mobileslideshow";
+  [self action:text(@"打开照片", @"Open Photos") selector:@selector(openInstalled)];
+}
+
+- (void)openSettings {
+  [UIApplication.sharedApplication openURL:[NSURL URLWithString:UIApplicationOpenSettingsURLString]
+                                   options:@{} completionHandler:nil];
 }
 
 - (void)pick {
@@ -444,6 +559,7 @@ static NSString *text(NSString *zh, NSString *en) {
   self.window.rootViewController = [ShareController new];
   [self.window makeKeyAndVisible];
 }
+- (void)sceneDidBecomeActive:(UIScene *)scene { [(ShareController *)self.window.rootViewController addPhotos]; }
 - (void)sceneDidDisconnect:(UIScene *)scene { self.window = nil; }
 @end
 int main(int argc, char **argv) {
