@@ -28,7 +28,7 @@ static NSString *const jobs = @"/private/var/idroid/install-jobs";
 #ifndef SHARE_EXTENSION
 // Photos and videos from Android's share sheet, a directory a share (SendActivity.stage).
 static NSString *const photosDir = @"/private/var/mobile/Media/iDroidPhotos";
-extern NSString *writeLivePhoto(NSURL *photo, NSURL *clip, NSURL *photoOut, NSURL *clipOut);
+extern NSString *writeLivePhoto(NSURL *photo, NSURL *clip, NSURL *photoOut, NSURL *clipOut, NSError **error);
 #endif
 static NSString *const results = @"/private/var/mobile/Media/iDroidInbox/.results";
 
@@ -48,6 +48,7 @@ static NSString *text(NSString *zh, NSString *en) {
 #else
   UIButton *connectFolder;
   BOOL addingPhotos;
+  NSError *notPaired;
 #endif
   NSString *request, *part, *filename, *job, *bundle;
   NSTimer *timer;
@@ -274,6 +275,7 @@ static NSString *text(NSString *zh, NSString *en) {
         [files addObject:file];
   if (!files.count) return;
   addingPhotos = connectFolder.hidden = closeButton.hidden = YES;
+  notPaired = nil;
   title.text = text(@"正在添加到照片", @"Adding to Photos");
   detail.text = nil;
   [self action:nil selector:NULL];
@@ -311,16 +313,20 @@ static NSString *text(NSString *zh, NSString *en) {
   if (added) {
     BOOL movie = [[UTType typeWithFilenameExtension:shared.pathExtension] conformsToType:UTTypeMovie];
     NSURL *still = [dir URLByAppendingPathComponent:@"still"], *live = [dir URLByAppendingPathComponent:@"live.mov"];
-    NSString *type = moves ? writeLivePhoto(file, clip, still, live) : nil;
-    added = type && [self add:still as:PHAssetResourceTypePhoto type:type name:shared.lastPathComponent clip:live taken:taken error:nil];
+    NSError *unpaired = nil;
+    NSString *type = moves ? writeLivePhoto(file, clip, still, live, &unpaired) : nil;
+    added = type && [self add:still as:PHAssetResourceTypePhoto type:type name:shared.lastPathComponent clip:live taken:taken error:&unpaired];
     if (!added) {
       added = [self add:file as:movie ? PHAssetResourceTypeVideo : PHAssetResourceTypePhoto type:nil
                    name:shared.lastPathComponent clip:nil taken:taken error:error];
       // Not as one: the clip is still worth having.
-      if (added && moves)
+      if (added && moves) {
+        NSLog(@"Not a Live Photo: %@", unpaired);
+        notPaired = unpaired;
         [self add:clip as:PHAssetResourceTypeVideo type:nil
              name:[shared.lastPathComponent.stringByDeletingPathExtension stringByAppendingPathExtension:@"mp4"]
              clip:nil taken:taken error:nil];
+      }
     }
   }
   [fm removeItemAtURL:dir error:nil];
@@ -353,6 +359,12 @@ static NSString *text(NSString *zh, NSString *en) {
       (unsigned long)(count - refused.count)];
   detail.text = !refused.count ? nil : [NSString stringWithFormat:text(@"照片不支持：%@", @"Photos did not take: %@"),
       [refused componentsJoinedByString:@", "]];
+  if (notPaired && !refused.count) {
+    NSError *cause = notPaired.userInfo[NSUnderlyingErrorKey] ?: notPaired;
+    detail.text = [NSString stringWithFormat:text(@"无法合成实况照片，已分别添加照片和视频（%@，%@ %ld）。",
+                                                  @"Could not make a Live Photo: added as a photo and a video (%@, %@ %ld)."),
+        notPaired.localizedDescription, cause.domain, (long)cause.code];
+  }
   bundle = @"com.apple.mobileslideshow";
   [self action:text(@"打开照片", @"Open Photos") selector:@selector(openInstalled)];
 }
