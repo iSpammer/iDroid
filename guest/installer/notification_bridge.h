@@ -35,27 +35,17 @@ static NSDictionary<NSString*, NSDictionary*>* takeAndroidNotifications(void) {
   return messages;
 }
 
-// For the app's test: empty once iOS took it, else why not.
-static void answerTest(NSDictionary<NSString*, NSDictionary*>* messages, NSString* why) {
-  for (NSDictionary* message in messages.allValues)
-    if ([message[@"test"] isEqual:@YES])
-      [why writeToFile:[kAndroidNotifications stringByAppendingPathComponent:@".answer"] atomically:YES
-              encoding:NSUTF8StringEncoding error:nil];
-}
-
 static void postAndroidNotifications(BOOL assistantInstalled) {
   NSDictionary<NSString*, NSDictionary*>* messages = takeAndroidNotifications();
   if (!messages.count) return;
   if (!assistantInstalled) {
     NSLog(@"Android notifications need iDroid Assistant installed");
-    answerTest(messages, @"iDroid Assistant is not installed");
     return;
   }
   dlopen("/System/Library/Frameworks/UserNotifications.framework/UserNotifications", RTLD_LAZY);
   Class centerClass = NSClassFromString(@"UNUserNotificationCenter");
   if (![centerClass instancesRespondToSelector:@selector(initWithBundleIdentifier:)]) {
     NSLog(@"no notification center for another app in this iOS");
-    answerTest(messages, @"no notification center for another app in this iOS");
     return;
   }
   static UNUserNotificationCenter* center;
@@ -65,7 +55,6 @@ static void postAndroidNotifications(BOOL assistantInstalled) {
                     completionHandler:^(BOOL granted, NSError* error) {
     if (!granted) {
       NSLog(@"iDroid Assistant may not notify: %@", error);
-      answerTest(messages, error.description ?: @"notifications are off for iDroid Assistant in iOS's Settings");
       return;
     }
     for (NSString* identifier in messages) {
@@ -85,7 +74,6 @@ static void postAndroidNotifications(BOOL assistantInstalled) {
           requestWithIdentifier:identifier content:content trigger:nil];
       [to addNotificationRequest:request withCompletionHandler:^(NSError* failure) {
         if (failure) NSLog(@"Android notification not posted: %@", failure);
-        answerTest(@{identifier: message}, failure.description ?: @"");
       }];
     }
   }];

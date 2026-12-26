@@ -38,20 +38,14 @@ static NSString *writeStill(NSURL *from, NSURL *to, NSString *identifier) {
   return written;
 }
 
-static NSError *failure(NSString *step, NSError *cause) {
-  NSMutableDictionary *info = [@{NSLocalizedDescriptionKey: step} mutableCopy];
-  if (cause) info[NSUnderlyingErrorKey] = cause;
-  return [NSError errorWithDomain:@"dev.idroid.livephoto" code:0 userInfo:info];
-}
-
-// The clip again as a QuickTime movie, its samples as they are. Why not, if that failed.
-static NSError *writeClip(NSURL *from, NSURL *to, NSString *identifier) {
+// The clip again as a QuickTime movie, its samples as they are.
+static BOOL writeClip(NSURL *from, NSURL *to, NSString *identifier) {
   AVURLAsset *asset = [AVURLAsset URLAssetWithURL:from options:nil];
   AVAssetTrack *video = [asset tracksWithMediaType:AVMediaTypeVideo].firstObject;
   AVAssetTrack *audio = [asset tracksWithMediaType:AVMediaTypeAudio].firstObject;
   AVAssetReader *reader = [AVAssetReader assetReaderWithAsset:asset error:nil];
   AVAssetWriter *writer = [AVAssetWriter assetWriterWithURL:to fileType:AVFileTypeQuickTimeMovie error:nil];
-  if (!video || !reader || !writer) return failure(video ? @"open" : @"no video track", nil);
+  if (!video || !reader || !writer) return NO;
   writer.metadata = @[item(@"com.apple.quicktime.content.identifier", identifier, kCMMetadataBaseDataType_UTF8)];
 
   NSMutableArray<AVAssetReaderTrackOutput *> *outputs = [NSMutableArray array];
@@ -61,7 +55,7 @@ static NSError *writeClip(NSURL *from, NSURL *to, NSString *identifier) {
     AVAssetWriterInput *input = [AVAssetWriterInput assetWriterInputWithMediaType:track.mediaType outputSettings:nil
         sourceFormatHint:(__bridge CMFormatDescriptionRef)track.formatDescriptions.firstObject];
     if (track == video) input.transform = track.preferredTransform;
-    if (![reader canAddOutput:output] || ![writer canAddInput:input]) return failure(@"track", writer.error);
+    if (![reader canAddOutput:output] || ![writer canAddInput:input]) return NO;
     [reader addOutput:output];
     [writer addInput:input];
     [outputs addObject:output];
@@ -75,16 +69,16 @@ static NSError *writeClip(NSURL *from, NSURL *to, NSString *identifier) {
   };
   CMFormatDescriptionRef format = NULL;
   if (CMMetadataFormatDescriptionCreateWithMetadataSpecifications(kCFAllocatorDefault, kCMMetadataFormatType_Boxed,
-                                                                  (__bridge CFArrayRef)@[spec], &format) != noErr) return failure(@"time format", nil);
+                                                                  (__bridge CFArrayRef)@[spec], &format) != noErr) return NO;
   AVAssetWriterInput *times = [AVAssetWriterInput assetWriterInputWithMediaType:AVMediaTypeMetadata
                                                                  outputSettings:nil sourceFormatHint:format];
   CFRelease(format);
   AVAssetWriterInputMetadataAdaptor *adaptor =
       [AVAssetWriterInputMetadataAdaptor assetWriterInputMetadataAdaptorWithAssetWriterInput:times];
-  if (![writer canAddInput:times]) return failure(@"time track", writer.error);
+  if (![writer canAddInput:times]) return NO;
   [writer addInput:times];
 
-  if (![reader startReading] || ![writer startWriting]) return failure(@"start", reader.error ?: writer.error);
+  if (![reader startReading] || ![writer startWriting]) return NO;
   [writer startSessionAtSourceTime:kCMTimeZero];
   CMTimeRange still = CMTimeRangeMake(CMTimeMultiplyByRatio(asset.duration, 1, 2), CMTimeMake(1, 100));
   [adaptor appendTimedMetadataGroup:[[AVTimedMetadataGroup alloc]
@@ -112,22 +106,18 @@ static NSError *writeClip(NSURL *from, NSURL *to, NSString *identifier) {
   // A clip is a few seconds long. One that takes this long will not end.
   if (dispatch_group_wait(group, dispatch_time(DISPATCH_TIME_NOW, 60 * NSEC_PER_SEC)) != 0 ||
       reader.status != AVAssetReaderStatusCompleted) {
-    NSError *why = failure(@"copy", writer.error ?: reader.error);
     [reader cancelReading];
     [writer cancelWriting];
-    return why;
+    return NO;
   }
   dispatch_semaphore_t written = dispatch_semaphore_create(0);
   [writer finishWritingWithCompletionHandler:^{ dispatch_semaphore_signal(written); }];
   dispatch_semaphore_wait(written, DISPATCH_TIME_FOREVER);
-  return writer.status == AVAssetWriterStatusCompleted ? nil : failure(@"finish", writer.error);
+  return writer.status == AVAssetWriterStatusCompleted;
 }
 
 // The type of the still that was written, nil if the two cannot be paired.
-NSString *writeLivePhoto(NSURL *photo, NSURL *clip, NSURL *photoOut, NSURL *clipOut, NSError **error) {
+NSString *writeLivePhoto(NSURL *photo, NSURL *clip, NSURL *photoOut, NSURL *clipOut) {
   NSString *identifier = NSUUID.UUID.UUIDString;
-  NSError *why = writeClip(clip, clipOut, identifier);
-  NSString *type = why ? nil : writeStill(photo, photoOut, identifier);
-  if (!type) *error = why ?: failure(@"photo", nil);
-  return type;
+  return writeClip(clip, clipOut, identifier) ? writeStill(photo, photoOut, identifier) : nil;
 }
